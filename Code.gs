@@ -1,5 +1,5 @@
 /** RCELL.NET - JINOM BOGOR | Google Apps Script backend */
-const APP = { TITLE:'RCELL.NET - JINOM BOGOR', SHEETS:{REG:'PENDAFTARAN',PKG:'PAKET_WIFI',FEAT:'KEUNGGULAN',SET:'PENGATURAN'}, DEFAULT_PIN:'1234', SESSION_SECONDS:21600 };
+const APP = { TITLE:'RCELL.NET - JINOM BOGOR', SHEETS:{REG:'PENDAFTARAN',PKG:'PAKET_WIFI',SPECIAL:'PAKET_SPESIAL_UP_TO',FEAT:'KEUNGGULAN',SET:'PENGATURAN'}, DEFAULT_PIN:'1234', SESSION_SECONDS:21600 };
 const DEFAULT_PACKAGES = [
  {id:'pkg-10',speed:'10 Mbps',price:120000,badge:'Paket Hemat',badgeClass:'bg-blue-100 text-rcell-blue',desc:'Ideal untuk browsing, sosial media, dan kebutuhan belajar online.',features:['Unlimited Tanpa FUP','Ideal untuk 1–3 perangkat','Koneksi Fiber Optic Stabil','Dukungan Teknisi Lokal'],popular:false},
  {id:'pkg-15',speed:'15 Mbps',price:155000,badge:'Paling Populer',badgeClass:'bg-white/15 text-emerald-300',desc:'Pilihan favorit keluarga untuk streaming HD dan WFH lancar.',features:['Unlimited Tanpa FUP','Ideal untuk 3–5 perangkat','Streaming & Gaming Lancar','Dukungan Prioritas Tetangga'],popular:true},
@@ -9,25 +9,53 @@ const DEFAULT_PACKAGES = [
  {id:'pkg-100',speed:'100 Mbps',price:290000,badge:'Premium',badgeClass:'bg-blue-100 text-rcell-blue',desc:'Untuk banyak perangkat, streaming, dan aktivitas usaha.',features:['Kecepatan hingga 100 Mbps','Unlimited Tanpa FUP','Fiber Optic','Dukungan Teknisi Lokal'],popular:false},
  {id:'pkg-150',speed:'150 Mbps',price:350000,badge:'Ultra',badgeClass:'bg-blue-100 text-rcell-blue',desc:'Kecepatan tinggi untuk kebutuhan koneksi intensif.',features:['Kecepatan hingga 150 Mbps','Unlimited Tanpa FUP','Fiber Optic','Dukungan Teknisi Lokal'],popular:false}
 ];
+const DEFAULT_SPECIAL_PACKAGES = [
+ {id:'special-75',speed:'Dijinet Premium 75 Mbps',price:230000,badge:'SPESIAL UP TO',desc:'Paket spesial untuk kebutuhan internet berkecepatan tinggi.',features:['Kecepatan hingga 75 Mbps','Unlimited Tanpa FUP','Fiber Optic','Dukungan Teknisi Lokal'],popular:false},
+ {id:'special-100',speed:'Dijinet Start+ 100 Mbps',price:260000,badge:'SPESIAL UP TO',desc:'Paket spesial untuk banyak perangkat dan aktivitas digital.',features:['Kecepatan hingga 100 Mbps','Unlimited Tanpa FUP','Fiber Optic','Dukungan Teknisi Lokal'],popular:true},
+ {id:'special-150',speed:'Dijinet Super+ 150 Mbps',price:300000,badge:'SPESIAL UP TO',desc:'Paket kecepatan tinggi untuk kebutuhan koneksi intensif.',features:['Kecepatan hingga 150 Mbps','Unlimited Tanpa FUP','Fiber Optic','Dukungan Teknisi Lokal'],popular:false}
+];
 const DEFAULT_FEATURES = [
  {id:'feat-1',icon:'fa-solid fa-infinity',gradient:'from-blue-500 to-rcell-blue',title:'100% Unlimited',desc:'Tanpa batas kuota dan tanpa FUP. Bebas streaming, gaming, dan kerja dari rumah sepuasnya.'},
  {id:'feat-2',icon:'fa-solid fa-gauge-high',gradient:'from-emerald-500 to-rcell-green',title:'Cepat & Stabil',desc:'Menggunakan jaringan Fiber Optic modern yang minim gangguan dan stabil di segala cuaca.'},
  {id:'feat-3',icon:'fa-solid fa-headset',gradient:'from-rose-500 to-rcell-red',title:'Support Tetangga',desc:'Tim teknisi lokal yang ramah dan cepat tanggap siap membantu kendala jaringan di rumah Anda.'},
  {id:'feat-4',icon:'fa-solid fa-wallet',gradient:'from-amber-400 to-amber-600',title:'Harga Terjangkau',desc:'Biaya bulanan transparan dan bersahabat tanpa biaya tersembunyi yang memberatkan.'}
 ];
-function doGet(){ setup_(); return HtmlService.createHtmlOutputFromFile('index').setTitle(APP.TITLE).addMetaTag('viewport','width=device-width, initial-scale=1'); }
+function doGet(e){
+ setup_();
+ const page = e && e.parameter && String(e.parameter.page||'').toLowerCase();
+ const file = page === 'admin' ? 'Admin' : 'index';
+ return HtmlService.createHtmlOutputFromFile(file)
+   .setTitle(page === 'admin' ? 'Portal Admin RCELL.NET' : APP.TITLE)
+   .addMetaTag('viewport','width=device-width, initial-scale=1');
+}
 function setup_(){
- const ss=SpreadsheetApp.getActiveSpreadsheet(); if(!ss) throw new Error('Buka Apps Script dari Google Sheets terlebih dahulu.');
+ const props=PropertiesService.getScriptProperties();
+ let ss=SpreadsheetApp.getActiveSpreadsheet();
+ // Web App yang dibuat dari project standalone tetap dapat memakai database
+ // jika SPREADSHEET_ID sudah disimpan pada Script Properties.
+ if(!ss){
+   // Fallback ke Spreadsheet database RCELL.NET yang sebelumnya digunakan.
+   // Jika project terikat ke Spreadsheet lain, nilai Script Properties tetap diprioritaskan.
+   const savedId=props.getProperty('SPREADSHEET_ID') || '1UVSj3sivp58LkAxsTHiFrgNzdfMo4kJNsNqpeagudPo';
+   try{
+     ss=SpreadsheetApp.openById(savedId);
+     if(!props.getProperty('SPREADSHEET_ID')) props.setProperty('SPREADSHEET_ID', savedId);
+   }catch(err){
+     throw new Error('Database Spreadsheet RCELL.NET tidak dapat dibuka. Pastikan akun pemilik Apps Script memiliki akses Editor ke Google Sheets database. Detail: '+err.message);
+   }
+ }
+ if(!ss) throw new Error('Database belum terhubung. Buka Apps Script dari Google Sheets atau atur Script Properties SPREADSHEET_ID dengan ID Google Sheets RCELL.NET.');
  ensureSheet_(ss,APP.SHEETS.REG,['ID Pendaftaran','Tanggal','Nama','WhatsApp','Email','Paket','Alamat','Koordinat','Catatan','Status','KTP File ID','KTP Nama File']);
   ensureHeaders_(ss.getSheetByName(APP.SHEETS.REG),['ID Pendaftaran','Tanggal','Nama','WhatsApp','Email','Paket','Alamat','Koordinat','Catatan','Status','KTP File ID','KTP Nama File','Kode Voucher','Nama Voucher']);
  ensureSheet_(ss,APP.SHEETS.PKG,['ID','Kecepatan','Harga','Badge','Deskripsi','Fitur JSON','Populer']);
+ const specialSheet=ensureSheet_(ss,APP.SHEETS.SPECIAL,['ID','Kecepatan','Harga','Badge','Deskripsi','Fitur JSON','Populer']);
  ensureSheet_(ss,APP.SHEETS.FEAT,['ID','Icon','Gradient','Judul','Deskripsi']);
  ensureSheet_(ss,APP.SHEETS.SET,['Kunci','Nilai']);
- const props=PropertiesService.getScriptProperties();
  if(!props.getProperty('ADMIN_PIN_HASH')) props.setProperty('ADMIN_PIN_HASH',hash_(APP.DEFAULT_PIN));
  if(!props.getProperty('ADMIN_USERNAME')) props.setProperty('ADMIN_USERNAME','admin');
  if(!props.getProperty('SPREADSHEET_ID')) props.setProperty('SPREADSHEET_ID',ss.getId());
  if(!props.getProperty('LOGO_URL')) props.setProperty('LOGO_URL','jinom-logo.png');
+ if(specialSheet.getLastRow()<2) writeSpecialPackages_(DEFAULT_SPECIAL_PACKAGES);
  const p=ss.getSheetByName(APP.SHEETS.PKG); if(p.getLastRow()<2) writePackages_(DEFAULT_PACKAGES);
  // Migrasi aman: tambahkan paket 20 Mbps ke spreadsheet lama jika belum ada.
  const existingPackageIds = p.getLastRow() >= 2 ? p.getRange(2,1,p.getLastRow()-1,1).getValues().flat().map(String) : [];
@@ -49,6 +77,7 @@ function ss_(){const id=PropertiesService.getScriptProperties().getProperty('SPR
 function setupDatabase(){setup_(); return 'Database siap: '+ss_().getUrl();}
 function readObjects_(sheetName){const sh=ss_().getSheetByName(sheetName); if(!sh||sh.getLastRow()<2)return []; return sh.getDataRange().getValues().slice(1);}
 function readPackages_(){return readObjects_(APP.SHEETS.PKG).map(r=>({id:String(r[0]),speed:String(r[1]),price:Number(r[2]),badge:String(r[3]),badgeClass:Number(r[6])?'bg-white/15 text-emerald-300':'bg-blue-100 text-rcell-blue',desc:String(r[4]),features:parseJson_(r[5],[]),popular:r[6]===true||String(r[6])==='true'}));}
+function readSpecialPackages_(){return readObjects_(APP.SHEETS.SPECIAL).map(r=>({id:String(r[0]),speed:String(r[1]),price:Number(r[2])||0,badge:String(r[3]||''),badgeClass:'bg-amber-100 text-amber-700',desc:String(r[4]||''),features:parseJson_(r[5],[]),popular:r[6]===true||String(r[6])==='true'}));}
 function readFeatures_(){return readObjects_(APP.SHEETS.FEAT).map(r=>({id:String(r[0]),icon:String(r[1]),gradient:String(r[2]),title:String(r[3]),desc:String(r[4])}));}
 function parseJson_(s,fallback){try{return JSON.parse(s)}catch(e){return fallback}}
 function readSettings_(){const out={}; readObjects_(APP.SHEETS.SET).forEach(r=>out[String(r[0])]=String(r[1])); return {whatsapp:out.whatsapp||'6287873970043',heroArea:out.heroArea||'Melayani Wilayah Kota & Kabupaten Bogor',heroDesc:out.heroDesc||'Nikmati internet RCELL.NET bersama JINOM BOGOR.'};}
@@ -73,7 +102,7 @@ function getLogoData_(){
     return 'jinom-logo.png';
   }
 }
-function getPublicData(){setup_(); return {packages:readPackages_(),features:readFeatures_(),settings:readSettings_(),logo:getLogoData_()};}
+function getPublicData(){setup_(); return {packages:readPackages_(),specialPackages:readSpecialPackages_(),features:readFeatures_(),settings:readSettings_(),logo:getLogoData_()};}
 function hash_(s){const bytes=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(s),Utilities.Charset.UTF_8); return bytes.map(b=>(b<0?b+256:b).toString(16).padStart(2,'0')).join('');}
 function adminLogin(username,password){setup_(); const props=PropertiesService.getScriptProperties(); if(String(username||'').trim().toLowerCase()!==String(props.getProperty('ADMIN_USERNAME')||'admin').toLowerCase() || hash_(password)!==props.getProperty('ADMIN_PIN_HASH')) throw new Error('Username atau password admin salah.'); const token=Utilities.getUuid()+Utilities.getUuid(); CacheService.getScriptCache().put('admin:'+token,'1',APP.SESSION_SECONDS); return {token:token};}
 function auth_(token){if(!token||CacheService.getScriptCache().get('admin:'+token)!=='1') throw new Error('Sesi admin berakhir. Silakan login kembali.');}
@@ -194,6 +223,31 @@ function saveRegistration(data){
 function safeCell_(v){const s=String(v||'').trim();return /^[=+@]/.test(s)?"'"+s:s;}
 function writePackages_(items){const sh=ss_().getSheetByName(APP.SHEETS.PKG);if(sh.getLastRow()>1)sh.getRange(2,1,sh.getLastRow()-1,7).clearContent();if(items.length)sh.getRange(2,1,items.length,7).setValues(items.map(p=>[p.id,p.speed,Number(p.price)||0,p.badge,p.desc,JSON.stringify(p.features||[]),!!p.popular]));}
 function adminSavePackages(token,items){auth_(token);if(!Array.isArray(items)||items.length>100)throw new Error('Data paket tidak valid.');writePackages_(items);return true;}
+// Simpan seluruh daftar Paket Spesial UP TO secara atomik pada sheet khusus.
+function writeSpecialPackages_(items){
+  const sh=ensureSheet_(ss_(),APP.SHEETS.SPECIAL,['ID','Kecepatan','Harga','Badge','Deskripsi','Fitur JSON','Populer']);
+  const rows=items.map((p,i)=>{
+    const speed=String(p.speed||'').trim();
+    const price=Number(p.price);
+    if(!speed)throw new Error('Nama/kecepatan paket spesial pada baris '+(i+1)+' wajib diisi.');
+    if(!Number.isFinite(price)||price<0)throw new Error('Harga paket spesial pada baris '+(i+1)+' tidak valid.');
+    const id=String(p.id||'').trim()||('special-'+Utilities.getUuid());
+    const features=Array.isArray(p.features)?p.features.map(v=>String(v).trim()).filter(Boolean):[];
+    return [id,speed,price,String(p.badge||''),String(p.desc||''),JSON.stringify(features),!!p.popular];
+  });
+  const lock=LockService.getScriptLock();lock.waitLock(15000);
+  try{
+    if(sh.getLastRow()>1)sh.getRange(2,1,sh.getLastRow()-1,7).clearContent();
+    if(rows.length)sh.getRange(2,1,rows.length,7).setValues(rows);
+    SpreadsheetApp.flush();
+  }finally{lock.releaseLock();}
+}
+function adminSaveSpecialPackages(token,items){
+  auth_(token);
+  if(!Array.isArray(items)||items.length>100)throw new Error('Data Paket Spesial UP TO tidak valid. Maksimal 100 paket.');
+  writeSpecialPackages_(items);
+  return {success:true,count:items.length};
+}
 function writeFeatures_(items){const sh=ss_().getSheetByName(APP.SHEETS.FEAT);if(sh.getLastRow()>1)sh.getRange(2,1,sh.getLastRow()-1,5).clearContent();if(items.length)sh.getRange(2,1,items.length,5).setValues(items.map(f=>[f.id,f.icon,f.gradient||'from-blue-500 to-rcell-blue',f.title,f.desc]));}
 function adminSaveFeatures(token,items){auth_(token);if(!Array.isArray(items)||items.length>100)throw new Error('Data keunggulan tidak valid.');writeFeatures_(items);return true;}
 function saveSettings_(obj){const sh=ss_().getSheetByName(APP.SHEETS.SET);if(sh.getLastRow()>1)sh.getRange(2,1,sh.getLastRow()-1,2).clearContent();sh.getRange(2,1,3,2).setValues([['whatsapp',String(obj.whatsapp||'')],['heroArea',String(obj.heroArea||'')],['heroDesc',String(obj.heroDesc||'')]]);}
